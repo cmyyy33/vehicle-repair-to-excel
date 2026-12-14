@@ -2,7 +2,7 @@
 
 面向需要将纸质维修单录入 SRM 系统的车辆管理与核算人员。将维修单照片批量拖入页面，程序会在本地纯离线识别车牌、日期、维修企业、里程、工时、配件与金额；人工核对无误后，一键导出标准 20 列 SRM 格式 Excel。
 
-**[下载 v2.0 Windows 公开版 ZIP](https://github.com/cmyyy33/vehicle-repair-to-excel/releases/download/v2.0/vehicle-repair-to-excel-v2.0-win64.zip)** · [查看 v2.0 发布页](https://github.com/cmyyy33/vehicle-repair-to-excel/releases/tag/v2.0) · [v1.1 历史版本](https://github.com/cmyyy33/vehicle-repair-to-excel/releases/tag/v1.1)
+**[下载 v2.0 Windows 公开版 ZIP](https://github.com/cmyyy33/vehicle-repair-to-excel/releases/download/v2.0/Excel_v2.0_.zip)** · [查看 v2.0 发布页](https://github.com/cmyyy33/vehicle-repair-to-excel/releases/tag/v2.0) · [v1.1 历史版本](https://github.com/cmyyy33/vehicle-repair-to-excel/releases/tag/v1.1)
 
 ## v2.0 核心升级
 
