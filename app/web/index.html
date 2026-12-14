@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>大田物流 · 车辆维修单核对工具</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===================== 顶部：标题 / 三步条 / 设置 ===================== -->
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-logo" src="dtw-logo.png" alt="大田物流 DTW Logistics">
+    <span class="brand-divider" aria-hidden="true"></span>
+    <div class="brand-text">
+      <h1>车辆维修单核对工具</h1>
+      <p>照片识别 · 人工核对 · 一键导出 SRM 表格</p>
+    </div>
+  </div>
+  <ol class="steps" id="stepBar">
+    <li data-step="1" class="current"><span class="step-no">1</span><span class="step-label">选照片</span></li>
+    <li data-step="2"><span class="step-no">2</span><span class="step-label">核对</span></li>
+    <li data-step="3"><span class="step-no">3</span><span class="step-label">导出</span></li>
+  </ol>
+  <div class="top-actions">
+    <button class="btn btn-ghost" id="btnHelp" type="button">使用说明</button>
+    <button class="btn btn-ghost" id="btnSettings" type="button">设置</button>
+  </div>
+</header>
+
+<!-- 本地服务连接提示条 -->
+<div class="conn-banner" id="connBanner" hidden>
+  <span class="conn-icon" aria-hidden="true">!</span>
+  <div class="conn-text" id="connBannerText">没有连接到本地识别服务，请确认启动程序已经打开。</div>
+  <button class="btn btn-small" id="btnReconnect" type="button">重新连接</button>
+</div>
+
+<!-- ===================== 主区域：队列 / 原图 / 核对表单 ===================== -->
+<main class="layout">
+
+  <!-- 左：照片队列 -->
+  <aside class="panel col-queue" aria-label="照片队列">
+    <div class="panel-head">
+      <h2>照片队列 <span class="count" id="queueCount">0</span></h2>
+      <button class="btn btn-primary btn-small" id="btnAdd" type="button">＋ 添加照片</button>
+    </div>
+    <div class="dropzone" id="dropZone" tabindex="0" role="button" aria-label="拖入或点击选择维修单照片">
+      <div class="dz-plus" aria-hidden="true">＋</div>
+      <p class="dz-main">把维修单照片拖到这里</p>
+      <p class="dz-sub">或点这里选择照片<br>支持 jpg / png / jfif，可一次多张</p>
+    </div>
+    <ul class="queue-list" id="queueList"></ul>
+    <div class="ocr-progress" id="ocrProgress" hidden>
+      <div class="bar-track"><div class="bar-fill" id="ocrBar"></div></div>
+      <p id="ocrText">正在识别…</p>
+    </div>
+  </aside>
+
+  <!-- 中：原图 -->
+  <section class="panel col-image" aria-label="维修单原图">
+    <div class="panel-head">
+      <h2 id="imageTitle">维修单原图</h2>
+      <div class="img-tools">
+        <button class="btn btn-small" id="btnRotL" type="button" title="向左旋转 90 度">↺ 左转</button>
+        <button class="btn btn-small" id="btnRotR" type="button" title="向右旋转 90 度">↻ 右转</button>
+        <button class="btn btn-small" id="btnFit" type="button" title="让整张照片显示在窗口内">适应窗口</button>
+        <button class="btn btn-small" id="btnZoomOut" type="button" title="缩小">－</button>
+        <span class="zoom-label" id="zoomLabel">100%</span>
+        <button class="btn btn-small" id="btnZoomIn" type="button" title="放大">＋</button>
+      </div>
+    </div>
+    <div class="image-stage" id="imageStage">
+      <div class="empty-hint" id="imageEmpty">
+        <div class="empty-icon" aria-hidden="true">▤</div>
+        <p>这里显示维修单原图</p>
+        <p class="empty-sub">添加照片后，可以左右旋转、放大缩小，方便核对。</p>
+      </div>
+      <img id="previewImg" alt="维修单原图" hidden>
+    </div>
+  </section>
+
+  <!-- 右：核对表单 -->
+  <section class="panel col-form" aria-label="核对表单">
+    <div class="panel-head">
+      <h2>核对信息 <span class="status-badge" id="currentStatus" hidden></span></h2>
+      <div class="legend">
+        <span class="legend-item"><i class="lg lg-low"></i>识别不确定</span>
+        <span class="legend-item"><i class="lg lg-missing"></i>必填未填</span>
+        <span class="legend-item"><i class="lg lg-error"></i>金额不一致</span>
+      </div>
+    </div>
+
+    <div class="form-scroll" id="formScroll">
+      <div class="empty-hint form-empty" id="formEmpty">
+        <h3>还没有可以核对的内容</h3>
+        <p>请先添加维修单照片。添加后会自动一张一张识别，<br>识别完成后就在这里核对。</p>
+        <button class="btn btn-primary btn-big" id="btnEmptyPick" type="button">选择维修单照片</button>
+      </div>
+      <div id="formBody" hidden></div>
+    </div>
+
+    <div class="form-actions">
+      <div class="form-actions-note" id="actionsNote">共 0 张 · 已核对 0 张</div>
+      <div class="form-actions-btns">
+        <button class="btn btn-primary btn-big" id="btnConfirm" type="button" disabled>确认本张并下一张</button>
+        <button class="btn btn-export btn-big" id="btnExport" type="button" disabled>导出SRM表格</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ===================== 底部状态栏 ===================== -->
+<footer class="statusbar">
+  <span class="status-dot" id="statusConn">本地服务：连接中…</span>
+  <span id="statusCounts">还没有照片</span>
+</footer>
+
+<!-- 隐藏的照片选择框 -->
+<input type="file" id="fileInput" accept="image/jpeg,image/png,.jpg,.jpeg,.png,.jfif" multiple hidden>
+
+<!-- 拖拽全屏提示 -->
+<div id="dropOverlay" class="drop-overlay" hidden>
+  <div class="drop-overlay-box">松开鼠标，添加这些照片</div>
+</div>
+
+<!-- 轻提示 -->
+<div id="toast" class="toast" hidden></div>
+
+<!-- ===================== 设置弹窗 ===================== -->
+<div class="modal" id="settingsModal" hidden>
+  <div class="modal-backdrop" data-close="settingsModal"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-head">
+      <h2 id="settingsTitle">设置</h2>
+      <button class="icon-btn" type="button" data-close="settingsModal" title="关闭">✕</button>
+    </div>
+    <p class="modal-desc">这些内容会自动填入每张维修单，导出表格时也会使用。填好后点“保存设置”。</p>
+    <div class="settings-grid" id="settingsForm"></div>
+    <div class="modal-actions">
+      <button class="btn" id="btnSettingsCancel" type="button" data-close="settingsModal">取消</button>
+      <button class="btn btn-primary" id="btnSettingsSave" type="button">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 使用说明弹窗 ===================== -->
+<div class="modal" id="helpModal" hidden>
+  <div class="modal-backdrop" data-close="helpModal"></div>
+  <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-head">
+      <h2 id="helpTitle">使用说明</h2>
+      <button class="icon-btn" type="button" data-close="helpModal" title="关闭">✕</button>
+    </div>
+    <div class="help-body">
+      <h3>第一次使用</h3>
+      <ol>
+        <li>点右上角「设置」可填写维修类型和配件单位默认值，以及单批照片上限。</li>
+        <li>把维修单照片（jpg、png 或 jfif）拖到左侧「照片队列」，或者点「添加照片」。可以一次选多张。</li>
+        <li>照片会自动一张一张识别，请稍等。识别完成的照片出现在左侧队列里，点一下就能核对。</li>
+        <li>核对右边表单：<b>黄底</b>表示识别把握不大，请对着左边的原图改一改；<b>橙底</b>表示必填项还空着。</li>
+        <li>车牌号、进厂日期、维修总金额必填，每张单据至少要有一行工时或配件明细（单据上没印的非必填项可留空）。金额对不上时会有<b>红色提示条</b>，请对照原单修正后再确认。</li>
+        <li>全部核对完，点「导出SRM表格」，会生成一个 20 列的 Excel 表格（含单据编号与原始图片文件名），保存在浏览器的「下载」文件夹里。</li>
+      </ol>
+      <h3>照片拍得清楚，识别更准</h3>
+      <ul>
+        <li>整张单据都拍进去，不要太斜，光线均匀，不要有反光。</li>
+        <li>一张照片拍一张单据；模糊或看不清的照片，建议重拍。</li>
+        <li>识别失败没关系，可以直接在右边手工填写，不影响其他单据。</li>
+      </ul>
+      <h3>出问题了怎么办</h3>
+      <ul>
+        <li>页面提示“没有连接到本地识别服务”时，请确认启动程序已经打开，然后点「重新连接」。</li>
+        <li>导出的表格保存在浏览器的「下载」文件夹里。</li>
+      </ul>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" type="button" data-close="helpModal">知道了</button>
+    </div>
+  </div>
+</div>
+
+<noscript>
+  <div class="noscript">这个工具需要浏览器启用 JavaScript，请换用 Chrome 或 Edge 浏览器打开。</div>
+</noscript>
+
+<script src="app.js" defer></script>
+</body>
+</html>

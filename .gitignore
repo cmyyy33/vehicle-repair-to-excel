@@ -1,0 +1,28 @@
+# Secrets / API keys (NEVER commit)
+.env
+*.env
+*.env.*
+
+# Private repair order photos, labels, splits & samples
+data/
+
+# Models, local inference binaries, packaging & ZIP archives
+models/
+tools/
+dist/
+*.zip
+*.gguf
+*.onnx
+*.safetensors
+*.bin
+*.pt
+
+# Logs & Python caches
+app/logs/
+*.log
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.DS_Store
+Thumbs.db
