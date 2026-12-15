@@ -23,6 +23,8 @@ _lock = threading.Lock()
 _proc: subprocess.Popen | None = None
 _port: int | None = None
 _log_fh = None
+_last_fail_ts: float = 0.0
+_last_error: str = ""
 
 
 def _resolve_server_exe() -> str | None:
@@ -71,10 +73,12 @@ def _wait_ready(port: int, proc: subprocess.Popen, timeout_s: float = 20.0) -> b
 
 
 def _ensure_server() -> int:
-    global _proc, _port, _log_fh
+    global _proc, _port, _log_fh, _last_fail_ts, _last_error
     with _lock:
         if _proc is not None and _proc.poll() is None and _port is not None:
             return _port
+        if _last_fail_ts and (time.time() - _last_fail_ts < 60.0):
+            raise RuntimeError(_last_error or "本地推理引擎启动失败（60秒冷却中）")
 
         exe = _resolve_server_exe()
         gguf = _resolve_gguf()
@@ -92,6 +96,10 @@ def _ensure_server() -> int:
                 pass
         _log_fh = open(os.path.join(log_dir, "llama_server.log"), "a", encoding="utf-8")
 
+        env = os.environ.copy()
+        extra_paths = [os.path.dirname(exe), os.path.join(ROOT_DIR, "runtime", "python")]
+        env["PATH"] = os.pathsep.join([p for p in extra_paths if os.path.isdir(p)] + [env.get("PATH", "")])
+
         cmd = [
             exe,
             "-m", gguf,
@@ -102,21 +110,37 @@ def _ensure_server() -> int:
             "--threads-batch", str(threads),
         ]
         creationflags = 0x08000000 if os.name == "nt" else 0
-        proc = subprocess.Popen(
-            cmd,
-            cwd=os.path.dirname(exe),
-            stdin=subprocess.DEVNULL,
-            stdout=_log_fh,
-            stderr=_log_fh,
-            creationflags=creationflags,
-        )
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                cwd=os.path.dirname(exe),
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=_log_fh,
+                stderr=_log_fh,
+                creationflags=creationflags,
+            )
+        except Exception as exc:
+            _last_fail_ts = time.time()
+            _last_error = f"本地推理引擎拉起失败: {exc}"
+            _log_fh.write(f"[llm_client] {_last_error}\n")
+            _log_fh.flush()
+            raise RuntimeError(_last_error) from exc
+
         if not _wait_ready(port, proc):
+            rc = proc.poll()
             try:
                 proc.kill()
             except Exception:
                 pass
-            raise RuntimeError("本地推理引擎启动超时或退出")
+            _last_fail_ts = time.time()
+            _last_error = f"本地推理引擎启动超时或退出 (exit={rc})"
+            _log_fh.write(f"[llm_client] {_last_error}\n")
+            _log_fh.flush()
+            raise RuntimeError(_last_error)
 
+        _last_fail_ts = 0.0
+        _last_error = ""
         _proc = proc
         _port = port
         return port

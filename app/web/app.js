@@ -683,6 +683,9 @@ function applyOcrResult(order, data) {
 
   order.checks = data.checks || null;
   order.warnings = [];
+  if (data.engine === 'v1_rule_fallback') {
+    order.warnings.push('本地 AI 引擎未就绪，已临时降级为旧版规则识别，请联系技术人员检查 app/logs/llama_server.log');
+  }
   if (fields['维修总金额'] && fields['维修总金额'].inferred && !order.touched['维修总金额']) {
     order.warnings.push('维修总金额由费用和优惠计算，请对照原单确认');
   }
