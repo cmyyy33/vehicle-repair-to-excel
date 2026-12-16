@@ -353,6 +353,31 @@ function friendlyOcrError(e) {
   return message;
 }
 
+var _enginePollTimer = null;
+function renderEngineBadge(info) {
+  var el = $('#engineBadge');
+  if (!el || !info) return;
+  if (_enginePollTimer) {
+    clearTimeout(_enginePollTimer);
+    _enginePollTimer = null;
+  }
+  el.className = 'engine-pill';
+  if (info.llm_ready === true || info.engine === 'qwen3_0.6b') {
+    el.classList.add('ok');
+    el.textContent = 'V2 AI引擎就绪';
+    el.title = 'PP-OCRv5 + 微调 Qwen3-0.6B 纯离线推理中';
+  } else if (info.llm_error || info.engine === 'v1_rule_fallback') {
+    el.classList.add('err');
+    el.textContent = 'AI异常(已降级V1)';
+    el.title = info.fallback_reason || info.llm_error || '本地 AI 引擎未就绪，请检查 app/logs/';
+  } else {
+    el.classList.add('loading');
+    el.textContent = 'AI引擎加载中…';
+    el.title = '正在加载本地离线 AI 引擎，通常需要 1~5 秒';
+    _enginePollTimer = setTimeout(function () { checkHealth(false); }, 2500);
+  }
+}
+
 /* 检查本地服务；showToast 为 true 表示用户主动点了“重新连接” */
 async function checkHealth(showToast) {
   var controller = null;
@@ -370,6 +395,7 @@ async function checkHealth(showToast) {
     state.connected = true;
     state.healthChecked = true;
     renderConnection();
+    renderEngineBadge(data);
     if (showToast) toast('本地服务已连接');
 
     /* 之前因为连不上服务而识别失败的单据，询问是否重试 */
@@ -683,8 +709,10 @@ function applyOcrResult(order, data) {
 
   order.checks = data.checks || null;
   order.warnings = [];
+  renderEngineBadge(data);
   if (data.engine === 'v1_rule_fallback') {
-    order.warnings.push('本地 AI 引擎未就绪，已临时降级为旧版规则识别，请联系技术人员检查 app/logs/llama_server.log');
+    var reasonText = data.fallback_reason ? ('（' + data.fallback_reason + '）') : '';
+    order.warnings.push('本地 AI 引擎未就绪，已临时降级为旧版规则识别' + reasonText + '，请将 app/logs/app.log 与 llama_server.log 发给技术人员');
   }
   if (fields['维修总金额'] && fields['维修总金额'].inferred && !order.touched['维修总金额']) {
     order.warnings.push('维修总金额由费用和优惠计算，请对照原单确认');

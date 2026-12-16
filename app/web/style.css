@@ -172,8 +172,38 @@ h1, h2, h3, p, ol, ul { margin: 0; }
 
 .top-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex: 0 0 auto;
+}
+
+.engine-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #EEF2F7;
+  color: var(--muted);
+  border: 1px solid #D5DCE5;
+  white-space: nowrap;
+}
+.engine-pill.ok {
+  background: #E8F5E9;
+  color: #1B5E20;
+  border-color: #A5D6A7;
+}
+.engine-pill.loading {
+  background: var(--primary-light);
+  color: var(--primary);
+  border-color: #B8CBEB;
+}
+.engine-pill.err {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: #F5B7B1;
 }
 
 /* ------------------------------------------------------------------ 按钮 */

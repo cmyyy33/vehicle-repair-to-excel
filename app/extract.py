@@ -692,6 +692,7 @@ def _extract_document_v1(image_bytes):
 
 def extract_document(image_bytes):
     started = time.time()
+    import traceback
     import llm_client
     import ocr_layout
 
@@ -701,6 +702,7 @@ def extract_document(image_bytes):
         prefer_v5=True,
         model_dir=ocr_model_dir if os.path.isdir(ocr_model_dir) else None,
     )
+    fallback_reason = ""
     if llm_client.is_available():
         try:
             res, passes = llm_client.extract_compact(ocr["layout_text"])
@@ -714,6 +716,18 @@ def extract_document(image_bytes):
                 "engine": "qwen3_0.6b",
                 "elapsed": round(time.time() - started, 2),
             }
-        except Exception:
-            pass
-    return _extract_document_v1(image_bytes)
+        except Exception as exc:
+            fallback_reason = str(exc)
+            try:
+                log_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+                os.makedirs(log_dir, exist_ok=True)
+                with open(os.path.join(log_dir, "app.log"), "a", encoding="utf-8") as fh:
+                    fh.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] llm fallback: {traceback.format_exc()}\n")
+            except Exception:
+                pass
+    else:
+        fallback_reason = "未找到离线 AI 引擎或模型文件"
+
+    v1_res = _extract_document_v1(image_bytes)
+    v1_res["fallback_reason"] = fallback_reason
+    return v1_res

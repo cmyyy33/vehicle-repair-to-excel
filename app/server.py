@@ -145,8 +145,15 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/health":
                 import llm_client
 
-                engine = "qwen3_0.6b" if llm_client.is_available() else "rapidocr"
-                self.send_json({"ok": True, "version": VERSION, "engine": engine})
+                st = llm_client.get_status()
+                engine = "qwen3_0.6b" if st["available"] else "rapidocr"
+                self.send_json({
+                    "ok": True,
+                    "version": VERSION,
+                    "engine": engine,
+                    "llm_ready": st["ready"],
+                    "llm_error": st["error"],
+                })
             elif path == "/api/settings":
                 self.send_json({"ok": True, "settings": load_config()})
             elif path == "/favicon.ico":
@@ -193,8 +200,8 @@ class Handler(BaseHTTPRequestHandler):
                     result = extract_document(body)
                 payload = {"ok": True, "file": name, **result}
                 payload["elapsed"] = round(time.time() - started, 2)
-                log(f"ocr ok file={name} rows={len(result['labor']) + len(result['parts'])} "
-                    f"passes={result.get('passes')} elapsed={payload['elapsed']}s")
+                log(f"ocr ok file={name} engine={result.get('engine')} rows={len(result['labor']) + len(result['parts'])} "
+                    f"passes={result.get('passes')} elapsed={payload['elapsed']}s fallback={result.get('fallback_reason', '')}")
                 self.send_json(payload)
             elif path == "/api/export":
                 body = self.read_body(20 * 1024 * 1024)
@@ -243,7 +250,8 @@ def existing_instance():
         try:
             import urllib.request
 
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=1) as resp:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(f"http://127.0.0.1:{port}/api/health", timeout=1) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             if data.get("ok") and data.get("version") == VERSION:
                 return port

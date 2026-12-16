@@ -18,6 +18,7 @@ from schema import SYSTEM_PROMPT, _num_grounded, compact_to_full
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(APP_DIR)
 GGUF_REL = os.path.join("models", "gguf", "repair_qwen3_0.6b_q4_k_m.gguf")
+_NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 _lock = threading.Lock()
 _proc: subprocess.Popen | None = None
@@ -47,6 +48,14 @@ def is_available() -> bool:
     return bool(_resolve_server_exe() and _resolve_gguf())
 
 
+def get_status() -> dict[str, Any]:
+    return {
+        "available": is_available(),
+        "ready": bool(_proc is not None and _proc.poll() is None and _port is not None),
+        "error": _last_error,
+    }
+
+
 def _find_free_port(start: int = 8788, count: int = 20) -> int:
     for p in range(start, start + count):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -56,14 +65,14 @@ def _find_free_port(start: int = 8788, count: int = 20) -> int:
     raise RuntimeError("没有可用端口启动本地推理引擎")
 
 
-def _wait_ready(port: int, proc: subprocess.Popen, timeout_s: float = 20.0) -> bool:
+def _wait_ready(port: int, proc: subprocess.Popen, timeout_s: float = 60.0) -> bool:
     deadline = time.time() + timeout_s
     url = f"http://127.0.0.1:{port}/health"
     while time.time() < deadline:
         if proc.poll() is not None:
             return False
         try:
-            with urllib.request.urlopen(url, timeout=1.0) as resp:
+            with _NO_PROXY_OPENER.open(url, timeout=1.0) as resp:
                 if resp.status == 200:
                     return True
         except Exception:
@@ -100,9 +109,14 @@ def _ensure_server() -> int:
         extra_paths = [os.path.dirname(exe), os.path.join(ROOT_DIR, "runtime", "python")]
         env["PATH"] = os.pathsep.join([p for p in extra_paths if os.path.isdir(p)] + [env.get("PATH", "")])
 
+        try:
+            model_arg = os.path.relpath(gguf, os.path.dirname(exe))
+        except ValueError:
+            model_arg = gguf
+
         cmd = [
             exe,
-            "-m", gguf,
+            "-m", model_arg,
             "--host", "127.0.0.1",
             "--port", str(port),
             "--ctx-size", "4096",
@@ -196,7 +210,7 @@ def _post_chat(port: int, messages: list[dict[str, str]], temperature: float = 0
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=120) as resp:
+    with _NO_PROXY_OPENER.open(req, timeout=120) as resp:
         body = json.loads(resp.read().decode("utf-8"))
     return body["choices"][0]["message"]["content"]
 
